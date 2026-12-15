@@ -1,42 +1,49 @@
-# Ons huishouden v0.4.4
+# Treinmonitor: Tiel 07:53 → Utrecht Centraal
 
-**Volg eerst de [release- en migratiehandleiding](RELEASE-0.4.4.md).** De instructies van eerdere releases hieronder zijn historische context; voer oude SQL-scripts niet opnieuw uit.
+Deze monitor controleert op maandag tussen **07:05 en 07:53 (Nederlandse tijd)** de NS-vertrekgegevens van Tiel. Bij minimaal **3 minuten vertraging** of expliciete **uitval** verstuurt hij een Android-pushmelding via ntfy. Bij ongewijzigde status wordt geen nieuwe melding verstuurd.
 
-# Update v0.4.3 – Transactieoverzicht en leren zonder AI
+## Stap 1 — NS API-sleutel aanvragen
 
-Upgrade vanaf v0.4.2: sla wijzigingen op, exporteer een back-up, sluit andere sessies en vervang de broncode in dezelfde GitHub-repository. Geen SQL-migratie, nieuwe configuratie of herimport nodig. Controleer Vercel Ready.
+1. Maak een account aan op https://apiportal.ns.nl/.
+2. Abonneer je op de **Reisinformatie API** (controleer de actuele voorwaarden en limieten).
+3. Kopieer de subscription key. Deel deze niet publiek.
 
-Transacties: wissel tussen Groepen, Te beoordelen en Alle transacties. Zoek op tegenpartij, categorie of omschrijving; filter op maand of categorie. Per pagina staan maximaal 25 regels. Open een regel voor de originele omschrijving, categorie en vaste-lastkeuze. Groepsfilters selecteren passende volledige groepen, niet individuele regels; controleer en sluit uitzonderingen uit. Handmatige bevestiging onthoudt standaard de herkenbare tegenpartij en past de regel toe op nog open matches met hoge zekerheid. Zet de optie uit voor een eenmalige keuze. Bij conflicten, onbekende tegenpartijen of algemene betaalplatformen wordt geen nieuwe regel geleerd. Bestaande andere boekingen blijven intact. Bulkgoedkeuring van voorstellen maakt geen expliciete regels aan. Regels en boekingen worden pas gedeeld na Opslaan in cloud. Geen externe AI of API.
+## Stap 2 — Android instellen
 
-Test: controleer 1194 transacties, kies een herkenbare open transactie, bevestig met onthouden, controleer de melding en andere open matches, sla op en vernieuw. Test een eenmalige keuze en een tegenstrijdige categorie. Controleer mobiel en zoeken. 20 unit-tests geslaagd; JSX syntactisch gecontroleerd, volledige Next.js-build en browserweergave niet getest. Live RLS-isolatie blijft een openstaand beveiligingspunt. Geen echte bankgegevens in de release.
+1. Installeer **ntfy** via https://ntfy.sh/ of de Play Store.
+2. Kies een **lang, willekeurig topic** (bijvoorbeeld `trein-tiel-7f9d2c...`, niet `treinmonitor`). Topics op de publieke ntfy-server zijn niet privé.
+3. Voeg in ntfy een abonnement op precies dat topic toe.
+4. Sta meldingen toe en controleer of Android de app niet beperkt door batterijbesparing.
+5. Test vanaf een browser of terminal met een POST naar `https://ntfy.sh/JOUW_TOPIC`, bijvoorbeeld met curl: `curl -d 'Testmelding treinmonitor' https://ntfy.sh/JOUW_TOPIC`.
 
----
+## Stap 3 — GitHub instellen
 
-# Ons huishouden v0.4 — historische import
+1. Maak op https://github.com/ een **privérepository** aan, bijvoorbeeld `treinmonitor`.
+2. Upload `monitor.py` en `.github/workflows/treinmonitor.yml` met behoud van de mappenstructuur. De map `.github` kan verborgen zijn in sommige bestandsverkenners.
+3. Ga naar **Settings → Secrets and variables → Actions → New repository secret**.
+4. Maak de secrets `NS_API_KEY` (NS subscription key) en `NTFY_TOPIC` (exact jouw ntfy-topic) aan.
+5. Ga naar **Actions**, selecteer **Treinmonitor Tiel 07:53** en schakel workflows in indien nodig.
 
-## Upgrade vanaf v0.3
-1. Sla wijzigingen op en exporteer een lokale JSON-back-up via Instellingen. Sluit andere sessies.
-2. Vervang de applicatiebestanden in dezelfde private GitHub-repository door deze release. Voeg ook de nieuwe lib-bestanden en tests toe. Vercel bouwt automatisch. **Geen SQL-migratie nodig**; voer 001 en 002 niet opnieuw uit. Bestaande omgevingsvariabelen en account blijven behouden.
-3. Wacht op Ready. Log in, controleer het testbudget. Gebruik eerst fictieve gegevens en voer de beveiligingscontrole hieronder uit.
-4. Transacties > Historisch huishoudboekje importeren. Selecteer de oorspronkelijke .xlsx. De maandtabbladen worden lokaal in de browser gelezen; begrotingstabbladen worden overgeslagen. Controleer de importtelling en de codevertaling in lib/legacy-map.mjs. Bevestig en controleer de transacties; pas daarna Opslaan in cloud. Bestanden zelf worden niet naar Supabase geupload; de verwerkte records wel.
-5. Importeer daarna het ABN AMRO TAB-bestand. Controleer alle automatische voorstellen via Alle transacties, en onbekende via Te beoordelen. Kies een categorie/subcategorie en Vast indien passend; Onthoud regel alleen voor een herhaalbare keuze. Sla op en herlaad. Controleer tweede apparaat. Herimport moet nul nieuwe transacties geven.
+## Stap 4 — Controleren
 
-## Beveiliging voor echte data
-RLS=true alleen is onvoldoende. Gebruik een tweede tijdelijk Supabase-testaccount (publieke registratie blijft uit) en fictieve data. Controleer dat beide accounts uitsluitend eigen administratie zien; test ook een save-conflict op twee apparaten. Controleer via de API met een ingelogde testgebruiker dat finance_transactions en household_state geen rijen van het andere account tonen, en dat anonieme SELECT en RPC-aanroepen worden geweigerd. Gebruik nooit service-role voor deze tests. Verwijder testaccount na afloop. Zie supabase/check_access.sql voor read-only inspectie van policies en grants; dit vervangt geen echte API-test. Laat echte gegevens buiten GitHub.
+1. Open **Actions → Treinmonitor Tiel 07:53 → Run workflow**.
+2. Buiten maandagochtend verschijnt in de logs `Outside monitoring window; skipping.`; dat is correct.
+3. Voor een echte proef controleer je op maandagochtend de workflowlogs. Als de NS geen trein vindt, zie je een duidelijke melding in de logs maar ontvang je bewust geen push.
+4. Controleer ook of de rit werkelijk als **rechtstreekse sprinter richting Utrecht Centraal** in de NS-vertrekgegevens staat. Bij een andere eindbestemming of dienstregeling moet het script worden aangepast.
 
-## Reikwijdte en beperkingen
-- ExcelJS 4.4.0 toegevoegd voor browserimport. De exacte ExcelJS-integratie en volledige Next.js-build zijn hier niet getest (npm-afhankelijkheden niet beschikbaar); de kern is getest met uit het echte workbook uitgelezen rijen en echte TAB-export.
-- Ondersteunt de historische structuur met maandtabbladen jan t/m dec, B:I bankvelden en J oude code. Ook headerloze bankregels in juni. Geen algemeen Excel-importformaat. Onbekende codes, ontbrekende codes, onduidelijke inkomsten en overboekingen vragen review. Controleer oude vaste-lastmarkeringen. Sommige administratieve posten hebben nog geen subcategorie in UI.
-- Automatisch leren: minimaal drie consistente oude voorbeelden met gelijke genormaliseerde tegenpartij en teken; conflicten en generieke betaalintermediairs worden overgeslagen. Handmatig bevestigde regels hebben voorrang. Geen AI, geen statistische zekerheid; controleer suggesties. Historische regels worden bij laden opnieuw afgeleid, handmatige regels worden opgeslagen. Reden van automatische toewijzing is in huidige sessie zichtbaar; v0.3 RPC bewaart het veld reason nog niet. Oude code en bronrij blijven wel opgeslagen.
-- Bij exact dezelfde transactie-ID wordt overgeslagen; dezelfde financiële velden met afwijkende omschrijving blokkeren de import voor controle. Geen automatische fuzzy samenvoeging. Ondersteunt één rekening. Als fictieve demo-transacties al zijn opgeslagen, gebruik een afzonderlijk schoon account voor echte gegevens; verwijder geen rijen via SQL. Een nieuw account heeft een eigen administratie en eigen budgetten.
-- Historische gegevens eindigen in juli; augustus tot half november ontbreekt. Een onderbroken saldoketen is geen volledige administratie. Budgethistorie en automatische budgetvoorstellen volgen later; pas het fictieve budget aan en gebruik deze cijfers nog niet als definitief financieel overzicht.
-- Geen echte gegevens in release. Geen nieuwe database-tabellen. Geen herstelimport of volledige terugdraaiing van opgeslagen transacties; controleer vóór bevestiging en vóór cloudsave.
+## Belangrijke beperkingen
 
-## Lokaal
-Node 22: `npm install`, `npm test`, `npm run build`, `npm run dev`. Gebruik `.env.example` voor `.env.local`; nooit geheimen committen.
+- **GitHub Actions is niet gegarandeerd stipt.** Geplande runs kunnen minuten later starten of soms worden overgeslagen. Dit is een best-effort alarm, geen veiligheidskritische dienst.
+- De NS API toont alleen beschikbare vertrekgegevens. Als de trein geheel ontbreekt, kan de monitor **niet met zekerheid vaststellen** dat hij is uitgevallen; daarom stuurt hij in dat geval geen valse uitvalmelding.
+- De monitor gebruikt een controle op de bestemming/richting `Utrecht`. Als de trein in werkelijkheid een andere eindbestemming op het vertrekbord heeft, wordt hij mogelijk niet gevonden.
+- Bij een gewijzigde vertraging (bijv. 5 naar 10 minuten) volgt een nieuwe melding. Bij een onveranderde vertraging niet.
+- ntfy.sh is een publieke dienst: gebruik een niet te raden topic en zet er geen persoonsgegevens in. Voor strengere privacy is een eigen ntfy-server mogelijk.
+- GitHub kan workflows in weinig actieve repositories automatisch uitschakelen. Controleer af en toe of de workflow nog actief is.
+- De gratis limieten en voorwaarden van NS, GitHub en ntfy kunnen wijzigen.
 
-## Update 0.4.1
-Maak eerst een JSON-back-up, sluit andere sessies, vervang de broncode in GitHub en wacht op Vercel Ready. Geen SQL-migratie of nieuwe variabelen nodig. Importeer het volledige TAB-bestand opnieuw, controleer de preview, bevestig en sla op. Bestaande transacties blijven intact; unieke overlap op alle zeven financiële velden wordt overgeslagen, ambiguïteit blokkeert de import. Gegroepeerde beoordeling toont omschrijvingen en laat uitzonderingen uitsluiten. Onthoud een regel uitsluitend als die ook voor toekomstige transacties van dezelfde tegenpartij geldt. Via Instellingen kan een handmatige regel worden verwijderd; historische regels kunnen actief blijven. Pas actieve regels alleen toe op nog ongecategoriseerde transacties. De webbuild en live RLS-isolatie zijn niet in deze omgeving getest.
+## Aanpassen
 
-## Update 0.4.2 (vanaf 0.4.1)
-Maak een back-up, sluit andere sessies, vervang de bestanden in GitHub en wacht op Ready. Geen SQL-migratie. Niet opnieuw importeren. Transacties > Gegroepeerd beoordelen: sorteer op aantal, bedrag of zekerheid. Open groepen voor individuele omschrijvingen. Selecteer hoge zekerheid of afzonderlijke voorstellen en bevestig alleen volledig gecontroleerde groepen. Voor uitzonderingen gebruik de individuele selectie binnen een groep (niet de knop voor volledige groepen). Bevestigde groepsregels kunnen meteen op overige open matches worden toegepast na bevestiging. Gebruik Instellingen om regels te wijzigen of verwijderen. Bestaande boekingen worden niet automatisch overschreven. Zekerheid is heuristisch, niet statistisch; historische voorbeelden kunnen onjuist zijn. Redenen worden nog niet permanent opgeslagen. De nieuwe heuristiek is getest met fictieve cases, niet met de live database. Volledige Next-build en RLS-isolatie moeten nog worden getest. Geen echte bankgegevens in deze release.
+- Vertrektijd: `DEPARTURE = '07:53'` in `monitor.py`.
+- Meldgrens: `delay >= 3`.
+- Controletijden: tijdvenster in `monitor.py`.
+- Maandelijkse of extra dagen: pas de cron-regel en de `weekday()`-controle aan.

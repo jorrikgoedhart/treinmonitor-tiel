@@ -1,7 +1,0 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {defaults} from '../lib/finance.mjs';import {identity,smartGroups,suggest,approveGroups,rememberGroup} from '../lib/smart.mjs';
-const t=(id,name,category='',amount=-100)=>({id,description:`BEA, BETAALPAS ${name},PAS123`,category,amount,fixed:false});const d=transactions=>({transactions,budgets:defaults,rules:{}});
-test('chains group branches but not incoming payments',()=>{assert.equal(identity(t('1','AH 123')).key,identity(t('2','ALBERT HEIJN 456')).key);assert.notEqual(identity(t('1','AH 123')).key,identity(t('2','AH 123','',100)).key);});
-test('chain proposal requires review, generic intermediary abstains',()=>{const a=t('1','AH 123');assert.equal(suggest(d([a]),a).level,'medium');const b=t('2','TIKKIE');assert.equal(suggest(d([b]),b),null);});
-test('conflicting history abstains',()=>{const a=t('1','AH 123');assert.equal(suggest(d([a,t('2','AH 456','Boodschappen'),t('3','AH 789','Kinderen')]),a),null);});
-test('bulk approval preserves existing classifications',()=>{const a=t('1','AH 123'),b=t('2','AH 456','Boodschappen');const data=d([a,b]);const g=smartGroups(data);const next=approveGroups(data,[g[0].id]);assert.equal(next.transactions[0].category,'Boodschappen');assert.equal(next.transactions[1],b);});
-test('confirmed normalized rule works across branches',()=>{const a=t('1','AH 123'),b=t('2','AH 456');const data=rememberGroup(d([a,b]),identity(a).key,{category:'Boodschappen'});assert.equal(suggest(data,b).level,'high');});
